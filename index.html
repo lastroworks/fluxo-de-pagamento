@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fluxo de Pagamento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: dados à esquerda, tabela do fluxo à direita; uma coluna no celular.
+   Visual único (claro) da Lastro Forte, igual à Simulação de Financiamento. */
+:root {
+  color-scheme: light;
+  --petroleo: #1F3C4A;
+  --bege: #F5F0EB;
+  --dourado: #CBA135;
+  --grafite: #2E2E2E;
+  --branco: #FFFFFF;
+  --linha: #E2DAD1;
+  --suave: #5C6468;
+  --claro: #D9E1E4;
+  --erro: #A32D1F;
+  --fonte: "Poppins", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bege);
+  color: var(--grafite);
+  font-family: var(--fonte);
+  font-size: 15px;
+  line-height: 1.5;
+}
+header {
+  background: var(--petroleo);
+  color: var(--branco);
+  border-bottom: 3px solid var(--dourado);
+  padding-block: 22px;
+  padding-top: max(22px, env(safe-area-inset-top, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.faixa { max-width: 1040px; margin: 0 auto; }
+.logo { display: block; height: 53px; width: auto; margin-bottom: 12px; }
+h1 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.25; text-wrap: balance; }
+header p { margin: 2px 0 0; font-size: 14px; color: var(--claro); }
+main {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding-block: 24px 36px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+section { background: var(--branco); border: 1px solid var(--linha); border-radius: 8px; padding: 20px; min-width: 0; }
+h2 { margin: 0 0 14px; font-size: 16px; font-weight: 600; color: var(--petroleo); }
+form { display: flex; flex-direction: column; gap: 14px; }
+label, .rotulo { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 500; }
+.campo { display: flex; align-items: center; border: 1px solid #B9B2A9; border-radius: 6px; background: var(--branco); }
+.campo:focus-within { outline: 2px solid var(--petroleo); outline-offset: 1px; }
+.campo span { padding: 0 10px; font-size: 13px; color: var(--suave); white-space: nowrap; }
+.campo input {
+  flex: 1; min-width: 0; width: 100%;
+  border: 0; outline: 0; background: transparent;
+  padding: 10px; font: inherit; font-weight: 500; color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.campo span + input { padding-left: 0; }
+.modo { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--petroleo); border-radius: 6px; overflow: hidden; }
+.modo input { position: absolute; opacity: 0; pointer-events: none; }
+.modo label {
+  margin: 0; padding: 9px 8px; text-align: center; cursor: pointer;
+  font-size: 13px; font-weight: 600; color: var(--petroleo);
+}
+.modo input:checked + label { background: var(--petroleo); color: var(--branco); }
+.modo input:focus-visible + label { outline: 2px solid var(--dourado); outline-offset: -3px; }
+.dica { margin: 6px 0 0; font-size: 12.5px; color: var(--suave); }
+#erro-dados { margin: 0; color: var(--erro); font-size: 13px; font-weight: 500; }
+#erro-dados:empty { display: none; }
+
+.resultado { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.cabeca { border-bottom: 1px solid var(--linha); padding-bottom: 12px; margin-bottom: 4px; }
+.cabeca h2 { margin: 0; font-size: 21px; text-wrap: balance; }
+.cabeca p { margin: 2px 0 0; font-size: 14px; color: var(--suave); }
+.cabeca strong { color: var(--grafite); font-weight: 600; }
+.cabeca strong#txt-valor { font-size: 18px; font-weight: 700; color: var(--petroleo); }
+.rolagem { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 10px 0; border-bottom: 1px solid var(--linha); text-align: left; vertical-align: middle; }
+thead th { font-size: 12px; font-weight: 600; color: var(--suave); padding-top: 4px; text-transform: uppercase; letter-spacing: .04em; }
+thead th.num { text-align: right; }
+tbody th { font-weight: 600; padding-right: 12px; }
+tbody th small { display: block; font-size: 12.5px; font-weight: 400; color: var(--suave); }
+td { padding-left: 10px; }
+td.num { text-align: right; }
+.data-anual { display: block; margin-top: 3px; }
+.data-anual input {
+  width: 6.6em; font: inherit; font-size: 13px; font-weight: 500; color: var(--grafite);
+  border: 1px solid #B9B2A9; border-radius: 6px; padding: 4px 7px; background: var(--branco);
+  font-variant-numeric: tabular-nums;
+}
+.data-anual input:focus { outline: 2px solid var(--petroleo); outline-offset: 1px; }
+.data-anual input.invalida { border-color: var(--erro); color: var(--erro); }
+td small { display: block; font-size: 12px; color: var(--suave); text-align: right; white-space: nowrap; }
+.cel { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.cel input {
+  width: 9.5em; max-width: 100%;
+  font: inherit; font-weight: 600; text-align: right; color: var(--grafite);
+  border: 1px solid #B9B2A9; border-radius: 6px; padding: 7px 9px; background: var(--branco);
+  font-variant-numeric: tabular-nums;
+}
+.cel.pct input { width: 5.5em; }
+.cel input:focus { outline: 2px solid var(--petroleo); outline-offset: 1px; }
+.cel input[readonly] { border-color: transparent; background: transparent; padding-inline: 0; }
+.cel input[readonly]:focus { outline: none; }
+.cel input:disabled { color: var(--suave); }
+.cel i { font-style: normal; font-size: 13px; color: var(--suave); }
+tr.financia.negativo .saida { color: var(--erro); }
+tr.total th, tr.total td { border-bottom: 0; color: var(--suave); font-weight: 600; }
+.saida { font-weight: 600; white-space: nowrap; }
+#alerta { margin: 0; padding: 8px 12px; border-left: 3px solid var(--erro); background: #FBEDEA; color: var(--erro); font-size: 13px; font-weight: 600; border-radius: 4px; }
+#alerta:empty { display: none; }
+
+.acoes { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+button {
+  font: inherit; font-weight: 600; font-size: 14px; cursor: pointer;
+  background: var(--petroleo); color: var(--branco);
+  border: 0; border-radius: 6px; padding: 10px 16px;
+}
+button:hover { background: #2A4F61; }
+button:focus-visible { outline: 2px solid var(--dourado); outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.secundario { background: transparent; color: var(--petroleo); box-shadow: inset 0 0 0 1px var(--petroleo); }
+button.secundario:hover { background: var(--bege); }
+#aviso { font-size: 13px; color: var(--suave); }
+#previa { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+#previa img { display: block; width: 100%; max-width: 420px; height: auto; border: 1px solid var(--linha); border-radius: 6px; }
+#previa figcaption { font-size: 13px; color: var(--suave); max-width: 65ch; }
+.nota { margin: 0; font-size: 12.5px; color: var(--suave); max-width: 65ch; }
+@media (max-width: 760px) {
+  main { grid-template-columns: minmax(0, 1fr); padding-top: 16px; gap: 16px; }
+  section { padding: 16px; }
+  .cel input { width: 7.5em; }
+  .cel.pct input { width: 4.6em; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="faixa">
+    <img id="logo" class="logo" alt="Lastro Forte" src="data:image/png;base64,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">
+    <h1>Fluxo de Pagamento</h1>
+    <p>Entrada, parcelas, única e financiamento</p>
+  </div>
+</header>
+<main>
+  <section aria-labelledby="t-dados">
+    <h2 id="t-dados">Dados da simulação</h2>
+    <form id="form" novalidate>
+      <div>
+        <label for="projeto">Nome do projeto</label>
+        <div class="campo"><input id="projeto" autocomplete="off"></div>
+      </div>
+      <div>
+        <label for="entrega">Data da entrega</label>
+        <div class="campo"><input id="entrega" inputmode="numeric" autocomplete="off" placeholder="mm/aaaa" maxlength="7"><span>mm/aaaa</span></div>
+      </div>
+      <div>
+        <label for="valor">Valor do imóvel</label>
+        <div class="campo"><span>R$</span><input id="valor" inputmode="decimal" autocomplete="off"></div>
+      </div>
+      <div>
+        <label for="anuais">Anuais <span style="font-weight:400;color:var(--suave)">(opcional)</span></label>
+        <div class="campo"><input id="anuais" type="number" min="0" max="12" step="1" inputmode="numeric" autocomplete="off"><span>quantidade</span></div>
+        <p class="dica" id="dica-anuais">Deixe 0 para não usar anuais.</p>
+      </div>
+      <div>
+        <span class="rotulo" id="r-modo">Quero informar</span>
+        <div class="modo" role="radiogroup" aria-labelledby="r-modo">
+          <input type="radio" name="modo" id="modo-pct" value="pct" checked><label for="modo-pct">Porcentagens</label>
+          <input type="radio" name="modo" id="modo-val" value="val"><label for="modo-val">Valores (R$)</label>
+        </div>
+        <p class="dica" id="dica-modo"></p>
+      </div>
+      <p id="erro-dados" role="alert"></p>
+    </form>
+  </section>
+
+  <div class="resultado">
+    <section aria-labelledby="titulo-projeto">
+      <div class="cabeca">
+        <h2 id="titulo-projeto"></h2>
+        <p>Entrega: <strong id="txt-entrega"></strong> · Valor do imóvel: <strong id="txt-valor"></strong></p>
+      </div>
+      <div class="rolagem">
+        <table>
+          <thead><tr><th scope="col">Item</th><th scope="col" class="num">Valor</th><th scope="col" class="num">%</th></tr></thead>
+          <tbody>
+            <tr>
+              <th scope="row">Entrada<small id="d-entrada"></small></th>
+              <td class="num"><span class="cel"><i>R$</i><input id="v-entrada" inputmode="decimal" autocomplete="off" aria-label="Valor da entrada"></span></td>
+              <td class="num"><span class="cel pct"><input id="p-entrada" inputmode="decimal" autocomplete="off" aria-label="Porcentagem da entrada"><i>%</i></span></td>
+            </tr>
+            <tr>
+              <th scope="row"><span id="n-parcelas">Parcelas</span><small id="d-parcelas"></small></th>
+              <td class="num"><span class="cel"><i>R$</i><input id="v-parcelas" inputmode="decimal" autocomplete="off" aria-label="Valor de cada parcela"></span><small id="t-parcelas"></small></td>
+              <td class="num"><span class="cel pct"><input id="p-parcelas" inputmode="decimal" autocomplete="off" aria-label="Porcentagem do total das parcelas"><i>%</i></span></td>
+            </tr>
+            <tr id="linha-unica">
+              <th scope="row">Única<small id="d-unica"></small></th>
+              <td class="num"><span class="cel"><i>R$</i><input id="v-unica" inputmode="decimal" autocomplete="off" aria-label="Valor da parcela única"></span></td>
+              <td class="num"><span class="cel pct"><input id="p-unica" inputmode="decimal" autocomplete="off" aria-label="Porcentagem da parcela única"><i>%</i></span></td>
+            </tr>
+            <tr class="financia" id="linha-financia">
+              <th scope="row">Financiamento<small id="d-financia"></small></th>
+              <td class="num"><span class="saida" id="v-financia"></span></td>
+              <td class="num"><span class="saida" id="p-financia"></span></td>
+            </tr>
+            <tr class="total">
+              <th scope="row">Total</th>
+              <td class="num"><span class="saida" id="v-total"></span></td>
+              <td class="num"><span class="saida" id="p-total"></span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <p id="alerta" role="alert"></p>
+
+    <div class="acoes">
+      <button type="button" id="salvar">Salvar como Imagem</button>
+      <button type="button" id="copiar" class="secundario">Copiar simulação</button>
+      <span id="aviso" role="status"></span>
+    </div>
+    <figure id="previa" hidden>
+      <img id="previa-img" alt="Imagem do fluxo de pagamento">
+      <figcaption>Se a imagem não foi salva, toque nela e segure (no computador, clique com o botão direito) para salvar ou copiar.</figcaption>
+    </figure>
+    <p class="nota">A entrada é no mês atual. As parcelas mensais vão do mês seguinte até três meses antes da entrega, a única fica no mês anterior à entrega e o financiamento no mês da entrega.</p>
+  </div>
+</main>
+
+<script>
+/*calc-inicio*/
+var MESES = ["01","02","03","04","05","06","07","08","09","10","11","12"];
+function idxMes(ano, mes) { return ano * 12 + (mes - 1); }
+function txtMes(i) { return MESES[i % 12] + "/" + Math.floor(i / 12); }
+/* hoje e entrega em índice de mês. Retorna as datas de cada etapa. */
+function calendario(hoje, entrega) {
+  var n = entrega - hoje - 3;
+  return {
+    entrada: hoje,
+    parcelaIni: hoje + 1,
+    parcelaFim: entrega - 3,
+    qtd: Math.max(0, n),
+    unica: entrega - 1,
+    financia: entrega
+  };
+}
+/* Anuais: uma a cada 12 meses depois da entrada, até o mês da única. */
+function datasAnuais(hoje, entrega) {
+  var out = [];
+  for (var k = 1; hoje + 12 * k <= entrega - 1; k++) out.push(hoje + 12 * k);
+  return out;
+}
+/* d: {valor, qtd, modo, entrada, parcelas, unica} — em "pct" os 3 campos são %,
+   em "val" são R$ (parcelas = valor de cada parcela). */
+function fluxo(d) {
+  var e, pu, u;
+  if (d.modo === "pct") {
+    e = d.valor * d.entrada / 100;
+    pu = d.qtd > 0 ? (d.valor * d.parcelas / 100) / d.qtd : 0;
+    u = d.valor * d.unica / 100;
+  } else {
+    e = d.entrada; pu = d.qtd > 0 ? d.parcelas : 0; u = d.unica;
+  }
+  var an = (d.anuais || []).map(function (x) { return d.modo === "pct" ? d.valor * x / 100 : x; });
+  var at = an.reduce(function (s, x) { return s + x; }, 0);
+  var pt = pu * d.qtd;
+  var f = d.valor - e - pt - u - at;
+  function pc(x) { return d.valor > 0 ? x / d.valor * 100 : 0; }
+  return {
+    anuais: an.map(function (x) { return { valor: x, pct: pc(x) }; }),
+    anuaisTotal: at,
+    entrada: e, pEntrada: pc(e),
+    parcela: pu, parcelasTotal: pt, pParcelas: pc(pt),
+    unica: u, pUnica: pc(u),
+    financia: f, pFinancia: pc(f)
+  };
+}
+/*calc-fim*/
+
+var moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 0, maximumFractionDigits: 0 });
+function brl(n) { return moeda.format(n).replace(/ /g, " "); }
+function num2(n) { return n.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 0 }); }
+function pctNum(n) { return n.toLocaleString("pt-BR", { maximumFractionDigits: 2 }); }
+function pct(n) { return pctNum(n) + "%"; }
+function $(id) { return document.getElementById(id); }
+function lerValor(s) {
+  var t = String(s).replace(/[^\d,]/g, "").replace(",", ".");
+  return t === "" ? NaN : Number(t);
+}
+function lerPct(s) {
+  var t = String(s).replace(/[^\d,.]/g, "").replace(",", ".");
+  return t === "" ? NaN : Number(t);
+}
+function modo() { return $("modo-val").checked ? "val" : "pct"; }
+function lerEntrega() { return lerMes($("entrega").value); }
+function lerMes(s) {
+  var m = String(s).trim().match(/^(\d{1,2})\s*\/\s*(\d{4})$/);
+  if (!m) return null;
+  var mes = Number(m[1]), ano = Number(m[2]);
+  if (mes < 1 || mes > 12) return null;
+  return idxMes(ano, mes);
+}
+
+var ITENS = ["entrada", "parcelas", "unica"];
+var MAX_ANUAIS = 12;
+var atual = null;
+
+/* cria as linhas Anual 1..12 (ocultas) antes da linha da Única */
+(function criarAnuais() {
+  var ref = $("linha-unica");
+  for (var k = 1; k <= MAX_ANUAIS; k++) {
+    var tr = document.createElement("tr");
+    tr.id = "linha-anual" + k; tr.hidden = true;
+    tr.innerHTML =
+      '<th scope="row">Anual ' + k + '<span class="data-anual"><input id="dt-anual' + k + '" class="mes" data-auto="1" inputmode="numeric" maxlength="7" placeholder="mm/aaaa" autocomplete="off" aria-label="Data da anual ' + k + '"></span></th>' +
+      '<td class="num"><span class="cel"><i>R$</i><input id="v-anual' + k + '" inputmode="decimal" autocomplete="off" aria-label="Valor da anual ' + k + '"></span></td>' +
+      '<td class="num"><span class="cel pct"><input id="p-anual' + k + '" inputmode="decimal" autocomplete="off" aria-label="Porcentagem da anual ' + k + '"><i>%</i></span></td>';
+    ref.parentNode.insertBefore(tr, ref);
+  }
+})();
+function chavesAnuais(n) { var a = []; for (var k = 1; k <= n; k++) a.push("anual" + k); return a; }
+
+function aplicarModo() {
+  var m = modo();
+  ITENS.concat(chavesAnuais(MAX_ANUAIS)).forEach(function (k) {
+    $("v-" + k).readOnly = m === "pct";
+    $("p-" + k).readOnly = m === "val";
+  });
+  $("dica-modo").textContent = m === "pct"
+    ? "Digite a % de cada item na coluna %. O valor é calculado."
+    : "Digite o valor de cada item na coluna Valor. Nas parcelas, o valor de cada uma.";
+}
+
+function calcular() {
+  var hoje = new Date();
+  var iHoje = idxMes(hoje.getFullYear(), hoje.getMonth() + 1);
+  var iEntrega = lerEntrega();
+  var valor = lerValor($("valor").value);
+  var projeto = $("projeto").value.trim() || "Nome do projeto";
+  var m = modo();
+
+  $("titulo-projeto").textContent = projeto;
+  $("txt-entrega").textContent = iEntrega === null ? "–" : txtMes(iEntrega);
+  $("txt-valor").textContent = valor > 0 ? brl(valor) : "–";
+  $("aviso").textContent = "";
+  $("previa").hidden = true;
+
+  var erro = "";
+  if (iEntrega === null) erro = "Informe a data da entrega no formato mm/aaaa, por exemplo 12/2028.";
+  else if (iEntrega - iHoje < 2) erro = "A entrega precisa ser pelo menos 2 meses depois do mês atual (" + txtMes(iHoje) + ").";
+  else if (!(valor > 0)) erro = "Informe o valor do imóvel.";
+  var tocou = $("entrega").value.trim() !== "" || $("valor").value.trim() !== "";
+  $("erro-dados").textContent = tocou ? erro : "";
+
+  var cal = iEntrega === null ? null : calendario(iHoje, iEntrega);
+  $("d-entrada").textContent = txtMes(iHoje);
+  if (cal && !erro) {
+    $("d-unica").textContent = txtMes(cal.unica);
+    $("d-financia").textContent = txtMes(cal.financia);
+    $("n-parcelas").textContent = "Parcelas (" + cal.qtd + "x)";
+    $("d-parcelas").textContent = cal.qtd > 0
+      ? (cal.qtd === 1 ? txtMes(cal.parcelaIni) : txtMes(cal.parcelaIni) + " a " + txtMes(cal.parcelaFim))
+      : "Sem prazo para parcelas";
+  } else {
+    ["d-unica", "d-financia", "d-parcelas"].forEach(function (id) { $(id).textContent = ""; });
+    $("n-parcelas").textContent = "Parcelas";
+  }
+  var semParcelas = !cal || cal.qtd === 0;
+  $("v-parcelas").disabled = semParcelas;
+  $("p-parcelas").disabled = semParcelas;
+
+  /* anuais: mostra só as linhas pedidas. A data vem sugerida (12 em 12 meses
+     depois da entrada) e pode ser trocada; a data digitada é mantida. */
+  var pedidas = Math.max(0, Math.floor(Number($("anuais").value) || 0));
+  var nA = Math.min(pedidas, MAX_ANUAIS);
+  $("dica-anuais").textContent = pedidas > MAX_ANUAIS
+    ? "No máximo " + MAX_ANUAIS + " anuais."
+    : (pedidas === 0 ? "Deixe 0 para não usar anuais." : "Ajuste a data de cada anual na tabela.");
+  var datasA = [], datasRuins = [];
+  for (var k = 1; k <= MAX_ANUAIS; k++) {
+    var dt = $("dt-anual" + k);
+    $("linha-anual" + k).hidden = k > nA;
+    if (k > nA) continue;
+    if (cal && !erro && (dt.dataset.auto === "1" || dt.value.trim() === "")) {
+      dt.value = txtMes(iHoje + 12 * k); dt.dataset.auto = "1";
+    }
+    var im = lerMes(dt.value);
+    var ok = im !== null && cal && im > cal.entrada && im < cal.financia;
+    dt.classList.toggle("invalida", !erro && !ok);
+    if (!erro && !ok) datasRuins.push(k);
+    datasA.push(ok ? im : null);
+  }
+  var chavesA = chavesAnuais(nA);
+
+  var saidas = ["v-financia", "p-financia", "v-total", "p-total"];
+  if (erro) {
+    atual = null;
+    saidas.forEach(function (id) { $(id).textContent = "–"; });
+    ITENS.concat(chavesAnuais(MAX_ANUAIS)).forEach(function (k) {
+      if (m === "pct") $("v-" + k).value = ""; else $("p-" + k).value = "";
+    });
+    $("t-parcelas").textContent = "";
+    $("alerta").textContent = "";
+    $("salvar").disabled = true; $("copiar").disabled = true;
+    return;
+  }
+
+  var ler = m === "pct" ? lerPct : lerValor;
+  var pre = m === "pct" ? "p-" : "v-";
+  var d = { valor: valor, qtd: cal.qtd, modo: m };
+  ITENS.forEach(function (k) { var x = ler($(pre + k).value); d[k] = isNaN(x) ? 0 : x; });
+  if (semParcelas) d.parcelas = 0;
+  d.anuais = chavesA.map(function (k) { var x = ler($(pre + k).value); return isNaN(x) ? 0 : x; });
+  var r = fluxo(d);
+
+  /* preenche a coluna que não está sendo digitada */
+  if (m === "pct") {
+    $("v-entrada").value = num2(r.entrada);
+    $("v-parcelas").value = num2(r.parcela);
+    $("v-unica").value = num2(r.unica);
+    r.anuais.forEach(function (a, i) { $("v-anual" + (i + 1)).value = num2(a.valor); });
+  } else {
+    $("p-entrada").value = pctNum(r.pEntrada);
+    $("p-parcelas").value = pctNum(r.pParcelas);
+    $("p-unica").value = pctNum(r.pUnica);
+    r.anuais.forEach(function (a, i) { $("p-anual" + (i + 1)).value = pctNum(a.pct); });
+  }
+  $("t-parcelas").textContent = cal.qtd > 0 ? "total " + brl(r.parcelasTotal) : "";
+  $("v-financia").textContent = brl(r.financia);
+  $("p-financia").textContent = pct(r.pFinancia);
+  $("v-total").textContent = brl(valor);
+  $("p-total").textContent = "100%";
+
+  var negativo = r.financia < -0.005;
+  $("linha-financia").classList.toggle("negativo", negativo);
+  var avisos = [];
+  if (negativo) avisos.push("Os pagamentos até a entrega somam " + brl(valor - r.financia) + ", passando " + brl(-r.financia) + " do valor do imóvel.");
+  if (datasRuins.length) avisos.push("Data da anual " + datasRuins.join(", ") + ": use mm/aaaa, depois de " + txtMes(cal.entrada) + " e antes de " + txtMes(cal.financia) + ".");
+  $("alerta").textContent = avisos.join(" ");
+  $("salvar").disabled = false; $("copiar").disabled = false;
+  atual = {
+    projeto: projeto, entrega: txtMes(iEntrega), valor: valor, cal: cal, r: r, hoje: iHoje,
+    anuais: r.anuais.map(function (a, i) { return { data: datasA[i], valor: a.valor, pct: a.pct }; })
+  };
+}
+
+function textoSimulacao(s) {
+  var c = s.cal, r = s.r;
+  var linhas = [
+    s.projeto,
+    "Entrega: " + s.entrega,
+    "Valor do imóvel: " + brl(s.valor),
+    "",
+    "Entrada (" + txtMes(c.entrada) + "): " + brl(r.entrada) + " · " + pct(r.pEntrada)
+  ];
+  if (c.qtd > 0) {
+    linhas.push("Parcelas " + c.qtd + "x de " + brl(r.parcela) + " (" + txtMes(c.parcelaIni) + " a " + txtMes(c.parcelaFim) + "): total " + brl(r.parcelasTotal) + " · " + pct(r.pParcelas));
+  }
+  s.anuais.forEach(function (a, i) {
+    linhas.push("Anual " + (i + 1) + " (" + (a.data === null ? "data a definir" : txtMes(a.data)) + "): " + brl(a.valor) + " · " + pct(a.pct));
+  });
+  linhas.push("Única (" + txtMes(c.unica) + "): " + brl(r.unica) + " · " + pct(r.pUnica));
+  linhas.push("Financiamento (" + txtMes(c.financia) + "): " + brl(r.financia) + " · " + pct(r.pFinancia));
+  return linhas.join("\n");
+}
+
+/* formata ao sair do campo */
+document.addEventListener("focusout", function (e) {
+  var el = e.target, id = el.id || "";
+  if (el.tagName !== "INPUT" || el.readOnly) return;
+  if (id === "valor" || id.indexOf("v-") === 0) {
+    var n = lerValor(el.value);
+    if (!isNaN(n)) el.value = num2(n);
+  } else if (id.indexOf("p-") === 0) {
+    var p = lerPct(el.value);
+    if (!isNaN(p)) el.value = p.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
+  }
+});
+/* máscara mm/aaaa na entrega e nas datas das anuais */
+document.addEventListener("input", function (e) {
+  var el = e.target;
+  if (el.name === "modo") return;
+  if (el.id === "entrega" || el.classList.contains("mes")) {
+    if (el.classList.contains("mes")) el.dataset.auto = "0";
+    var dig = el.value.replace(/\D/g, "").slice(0, 6);
+    var novo = dig.length > 2 ? dig.slice(0, 2) + "/" + dig.slice(2) : dig;
+    if (novo !== el.value && !/\/$/.test(el.value)) el.value = novo;
+  }
+  calcular();
+});
+["modo-pct", "modo-val"].forEach(function (id) {
+  $(id).addEventListener("change", function () { aplicarModo(); calcular(); });
+});
+$("form").addEventListener("submit", function (e) { e.preventDefault(); });
+$("copiar").addEventListener("click", function () {
+  if (!atual) return;
+  var t = textoSimulacao(atual);
+  try {
+    navigator.clipboard.writeText(t).then(function () {
+      $("aviso").textContent = "Simulação copiada.";
+    }).catch(function () { $("aviso").textContent = "Não foi possível copiar neste navegador."; });
+  } catch (e) { $("aviso").textContent = "Não foi possível copiar neste navegador."; }
+});
+
+function desenharImagem(s) {
+  var W = 1080, M = 64, F = '"Poppins", "Segoe UI", system-ui, sans-serif';
+  var c0 = s.cal, r = s.r;
+  var linhas = [["Entrada", txtMes(c0.entrada), brl(r.entrada), pct(r.pEntrada)]];
+  if (c0.qtd > 0) linhas.push(["Parcelas (" + c0.qtd + "x)", txtMes(c0.parcelaIni) + " a " + txtMes(c0.parcelaFim) + " · total " + brl(r.parcelasTotal), brl(r.parcela), pct(r.pParcelas)]);
+  s.anuais.forEach(function (a, i) { linhas.push(["Anual " + (i + 1), a.data === null ? "data a definir" : txtMes(a.data), brl(a.valor), pct(a.pct)]); });
+  linhas.push(["Única", txtMes(c0.unica), brl(r.unica), pct(r.pUnica)]);
+  linhas.push(["Financiamento", txtMes(c0.financia), brl(r.financia), pct(r.pFinancia), true]);
+  var logo = document.getElementById("logo"), LH = 101, LY = 44;
+  var temLogo = logo && logo.complete && logo.naturalWidth > 0;
+  var DY = temLogo ? LH + 28 : 0;
+  var TOPO = 274 + DY, LINHA = 96;
+  var H = TOPO + 110 + linhas.length * LINHA + 90 + 50;
+  var c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  var g = c.getContext("2d");
+  function texto(t, x, y, peso, tam, cor, dir) {
+    g.font = peso + " " + tam + "px " + F; g.fillStyle = cor;
+    g.textAlign = dir || "left"; g.fillText(t, x, y);
+  }
+  function caber(t, peso, tam, max) {
+    while (tam > 26) { g.font = peso + " " + tam + "px " + F; if (g.measureText(t).width <= max) break; tam -= 2; }
+    return tam;
+  }
+  g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#1F3C4A"; g.fillRect(0, 0, W, TOPO);
+  g.fillStyle = "#CBA135"; g.fillRect(0, TOPO, W, 6);
+  if (temLogo) g.drawImage(logo, M, LY, Math.round(LH * logo.naturalWidth / logo.naturalHeight), LH);
+  texto("Fluxo de Pagamento", M, 84 + DY, 600, 42, "#CBA135");
+  texto(s.projeto, M, 162 + DY, 600, caber(s.projeto, 600, 50, W - 2 * M), "#FFFFFF");
+  var t1 = "Entrega " + s.entrega + " · Valor do imóvel ";
+  texto(t1, M, 222 + DY, 400, 30, "#D9E1E4");
+  g.font = "400 30px " + F; var w1 = g.measureText(t1).width;
+  texto(brl(s.valor), M + w1, 222 + DY, 700, 38, "#FFFFFF");
+  var xV = W - M - 190, xP = W - M;
+  var y = TOPO + 80;
+  texto("ITEM", M, y, 600, 22, "#5C6468");
+  texto("VALOR", xV, y, 600, 22, "#5C6468", "right");
+  texto("%", xP, y, 600, 22, "#5C6468", "right");
+  y += 24;
+  g.fillStyle = "#E2DAD1"; g.fillRect(M, y, W - 2 * M, 2);
+  linhas.forEach(function (l) {
+    var cor = "#2E2E2E";
+    texto(l[0], M, y + 44, 600, 31, cor);
+    texto(l[1], M, y + 80, 400, 23, "#5C6468");
+    texto(l[2], xV, y + 58, 600, 31, l[4] && r.financia < 0 ? "#A32D1F" : cor, "right");
+    texto(l[3], xP, y + 58, 600, 31, cor, "right");
+    y += LINHA;
+    g.fillStyle = "#E2DAD1"; g.fillRect(M, y, W - 2 * M, 2);
+  });
+  y += 58;
+  texto("Total", M, y, 600, 29, "#5C6468");
+  texto(brl(s.valor), xV, y, 600, 29, "#5C6468", "right");
+  texto("100%", xP, y, 600, 29, "#5C6468", "right");
+  return c;
+}
+function gerarBlob(c, tipo, q) {
+  return new Promise(function (ok, falha) {
+    c.toBlob(function (b) { b ? ok(b) : falha(new Error("imagem")); }, tipo, q);
+  });
+}
+function copiarImagem(c) {
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) return Promise.resolve(false);
+    return navigator.clipboard.write([new ClipboardItem({ "image/png": gerarBlob(c, "image/png") })])
+      .then(function () { return true; }, function () { return false; });
+  } catch (e) { return Promise.resolve(false); }
+}
+function nomeArquivo(s) {
+  var base = s.projeto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return "fluxo-" + (base || "pagamento") + ".jpg";
+}
+function baixarDireto(blob, nome) {
+  try {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = nome;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    return Promise.resolve("salvo");
+  } catch (e) { return Promise.resolve("indisponivel"); }
+}
+function salvarArquivo(blob, nome) {
+  if (!window.claude || !window.claude.use) return baixarDireto(blob, nome);
+  return window.claude.use("downloads").then(function (dl) {
+    if (!dl) return "indisponivel";
+    return dl.save({ filename: nome, data: blob }).then(function () { return "salvo"; });
+  }).catch(function (e) { return e && e.code === "declined" ? "recusado" : "indisponivel"; });
+}
+$("salvar").addEventListener("click", function () {
+  if (!atual) return;
+  var s = atual, botao = $("salvar");
+  botao.disabled = true;
+  $("aviso").textContent = "Gerando a imagem...";
+  var c = desenharImagem(s);
+  var copia = copiarImagem(c);
+  gerarBlob(c, "image/jpeg", 0.92).then(function (jpg) {
+    $("previa-img").src = c.toDataURL("image/jpeg", 0.92);
+    $("previa").hidden = false;
+    return Promise.all([salvarArquivo(jpg, nomeArquivo(s)), copia]);
+  }).then(function (res) {
+    var salvo = res[0], copiou = res[1], msg;
+    if (salvo === "salvo") msg = copiou ? "Imagem salva e copiada." : "Imagem salva.";
+    else if (copiou) msg = "Imagem copiada. Para salvar o arquivo, use a imagem abaixo.";
+    else msg = "Use a imagem abaixo para salvar ou copiar.";
+    $("aviso").textContent = msg;
+  }).catch(function () {
+    $("aviso").textContent = "Não foi possível gerar a imagem. Tente novamente.";
+  }).then(function () { botao.disabled = !atual; });
+});
+if (document.fonts && document.fonts.load) {
+  ["400", "600", "700"].forEach(function (p) { document.fonts.load(p + ' 30px "Poppins"').catch(function () {}); });
+}
+aplicarModo();
+calcular();
+</script>
+</body>
+</html>
